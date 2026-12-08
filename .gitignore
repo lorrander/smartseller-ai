@@ -1,0 +1,21 @@
+# Ambiente virtual Python
+venv/
+.venv/
+
+# Segredos e configuracoes locais
+.env
+
+# Bancos de dados locais
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache e arquivos Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor e sistema operacional
+.vscode/
+.DS_Store
+Thumbs.db
