@@ -18,7 +18,6 @@ class MercadoLivreAPIError(Exception):
 
 
 def normalizar_anuncio(item: dict) -> dict:
-    """Seleciona campos úteis para análise de concorrência."""
     shipping = item.get("shipping") or {}
     seller = item.get("seller") or {}
     return {
@@ -36,20 +35,16 @@ def normalizar_anuncio(item: dict) -> dict:
     }
 
 
-def buscar_anuncios(termo: str, limite: int = 20) -> dict:
-    token = os.getenv("ML_ACCESS_TOKEN", "").strip()
+def buscar_anuncios(termo: str, limite: int = 20, access_token: str | None = None) -> dict:
+    token = (access_token or os.getenv("ML_ACCESS_TOKEN", "")).strip()
     if not token:
-        raise MercadoLivreConfigError(
-            "Integração não configurada. Defina ML_ACCESS_TOKEN no arquivo .env."
-        )
+        raise MercadoLivreConfigError("Nenhuma credencial do Mercado Livre foi configurada.")
     if not termo or not termo.strip():
         raise ValueError("Informe um termo de busca.")
-
     limite = max(1, min(limite, 50))
     url = f"{BASE_URL}/sites/{SITE_ID}/search"
     headers = {"Authorization": f"Bearer {token}"}
     params = {"q": termo.strip(), "limit": limite}
-
     try:
         with httpx.Client(timeout=20.0) as client:
             resposta = client.get(url, headers=headers, params=params)
@@ -58,22 +53,12 @@ def buscar_anuncios(termo: str, limite: int = 20) -> dict:
     except httpx.HTTPStatusError as erro:
         status_code = erro.response.status_code
         if status_code in (401, 403):
-            raise MercadoLivreAPIError(
-                "Mercado Livre recusou a autenticação ou o acesso. "
-                "Verifique o token, as permissões e o cadastro da aplicação."
-            ) from erro
+            raise MercadoLivreAPIError("Mercado Livre recusou a autenticação ou o acesso. Verifique a conexão e as permissões.") from erro
         if status_code == 429:
-            raise MercadoLivreAPIError(
-                "Limite de requisições atingido. Aguarde antes de tentar novamente."
-            ) from erro
-        raise MercadoLivreAPIError(
-            f"Mercado Livre retornou HTTP {status_code}."
-        ) from erro
+            raise MercadoLivreAPIError("Limite de requisições atingido. Aguarde antes de tentar novamente.") from erro
+        raise MercadoLivreAPIError(f"Mercado Livre retornou HTTP {status_code}.") from erro
     except httpx.RequestError as erro:
-        raise MercadoLivreAPIError(
-            "Não foi possível conectar à API do Mercado Livre."
-        ) from erro
-
+        raise MercadoLivreAPIError("Não foi possível conectar à API do Mercado Livre.") from erro
     resultados = payload.get("results", [])
     return {
         "site": SITE_ID,

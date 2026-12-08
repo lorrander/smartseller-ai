@@ -2,66 +2,74 @@
 
 Plataforma semiautomática para analisar oportunidades de revenda, inicialmente focada no Mercado Livre.
 
-## Apresentação pública
+## Links públicos
 
-- Página do projeto: https://smartseller-ai.onrender.com/
-- Documentação interativa da API: https://smartseller-ai.onrender.com/docs
-- Verificação de saúde: https://smartseller-ai.onrender.com/health
+- Site: https://smartseller-ai.onrender.com/
+- Documentação da API: https://smartseller-ai.onrender.com/docs
+- Saúde: https://smartseller-ai.onrender.com/health
 
-## Objetivo
+## Funcionalidades
 
-Ajudar a comparar anúncios do Mercado Livre com ofertas de fornecedores e calcular custos, lucro estimado e margem. O sistema apoia a tomada de decisão: compras, publicações e qualquer ação comercial permanecem sob aprovação humana.
+- Cadastro e consulta de produtos e fornecedores.
+- Registro de ofertas de fornecedores e histórico de preços.
+- Simulação de custos, lucro, margem e preço de equilíbrio.
+- Estrutura de consulta de anúncios do Mercado Livre.
+- Fluxo OAuth inicial com estado de uso único, cookie seguro e armazenamento criptografado dos tokens.
 
-## Funcionalidades implementadas
+## OAuth Mercado Livre
 
-- Página pública de apresentação em /.
-- API com verificação de saúde em /health.
-- Cadastro, consulta, atualização e exclusão de produtos e fornecedores.
-- Cadastro e consulta de ofertas de fornecedores e histórico de preços.
-- Simulação de precificação com custos, taxas informadas pelo usuário, lucro, margem e preço de equilíbrio.
-- Estrutura inicial de consulta de anúncios do Mercado Livre em /mercadolivre/buscar.
+O código local inclui:
 
-## OAuth Mercado Livre — estado atual
+- `GET /oauth/start`: inicia autorização e grava o hash do estado no banco.
+- `GET /oauth/callback`: valida o estado com o cookie do navegador, consome o estado uma única vez e troca o código por tokens.
+- Tokens Access e Refresh criptografados com Fernet antes de serem persistidos.
+- Renovação do Access Token quando estiver próximo de expirar, guardando o novo Refresh Token retornado.
+- `GET /mercadolivre/buscar`: utiliza o token salvo/renovado.
+- `DELETE /oauth/accounts/{account_id}`: remove a credencial armazenada.
 
-- /oauth/start: prepara o redirecionamento de autorização quando as variáveis de configuração estiverem presentes.
-- /oauth/callback: recebe a resposta, valida um state assinado com prazo de validade e não exibe nem registra o código de autorização.
-- A troca do código por Access Token e Refresh Token ainda não está implementada.
-- O armazenamento persistente e seguro dos tokens ainda precisa ser configurado.
-- Não iniciar a autorização real nem declarar a integração concluída até finalizar essas etapas e testar com uma aplicação liberada pelo Mercado Livre.
+**Atenção:** esta etapa está preparada e testada localmente, mas ainda não foi validada com credenciais reais aprovadas pelo Mercado Livre. Não execute o fluxo real antes de a aplicação ser liberada e configurada.
 
-### Variáveis de ambiente previstas
+### Variáveis de ambiente
 
-Consulte .env.example para os nomes. Configure valores reais somente no painel seguro da hospedagem; nunca os envie pelo chat ou faça commit do arquivo .env.
+Configure no ambiente local em `.env` ou no painel de variáveis do serviço de hospedagem:
 
-- ML_CLIENT_ID
-- ML_CLIENT_SECRET
-- ML_REDIRECT_URI
-- OAUTH_STATE_SECRET
-- ML_ACCESS_TOKEN (usado pela consulta atual, até o gerenciamento OAuth completo ser implementado)
+- `ML_CLIENT_ID`: fornecido pelo DevCenter após a criação da aplicação.
+- `ML_CLIENT_SECRET`: segredo privado da aplicação.
+- `ML_REDIRECT_URI`: `https://smartseller-ai.onrender.com/oauth/callback`.
+- `ML_TOKEN_ENCRYPTION_KEY`: chave Fernet gerada uma vez e guardada em segredo.
+- `DATABASE_URL`: URL do banco persistente; localmente pode usar SQLite.
 
-O Redirect URI planejado é https://smartseller-ai.onrender.com/oauth/callback. Só deve ser cadastrado no DevCenter depois de a rota estar publicada e o restante do fluxo OAuth ser finalizado.
+Nunca envie Client Secret, tokens ou chave Fernet pelo chat. Nunca faça commit do arquivo `.env`.
 
-## Executar localmente (Windows / PowerShell)
+### Banco de dados
 
-1. Abra a pasta do projeto no terminal.
-2. Ative o ambiente virtual: .\\venv\\Scripts\\Activate.ps1
-3. Instale as dependências: python -m pip install -r requirements.txt
-4. Inicie a API: uvicorn app.main:app --reload
-5. Abra http://127.0.0.1:8000/ ou http://127.0.0.1:8000/docs.
+O projeto usa SQLite localmente por padrão. Para hospedagem, configure PostgreSQL por `DATABASE_URL`. O disco do serviço gratuito do Render pode ser efêmero; não confie nele para guardar estados OAuth ou credenciais de forma duradoura. Configure um banco PostgreSQL persistente antes de publicar a integração real.
+
+### Escopo e segurança
+
+- A integração inicial deve solicitar apenas permissões de leitura.
+- O projeto não publica anúncios, não compra produtos e não altera a conta do usuário.
+- A quantidade disponível em um anúncio não comprova vendas nem demanda.
+- A rotação do Refresh Token precisa ser mantida: após cada renovação, persista o token novo imediatamente.
+- Em produção, use PostgreSQL para que os bloqueios de linha evitem duas renovações concorrentes do mesmo Refresh Token.
+- A primeira validação real deve ser feita com uma única conta autorizada.
+
+## Desenvolvimento local (Windows / PowerShell)
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Abra `http://127.0.0.1:8000/` ou `http://127.0.0.1:8000/docs`.
 
 ## Testes
 
-Execute: python -m pytest -q
-
-## Segurança e limitações
-
-- O arquivo .env, ambientes virtuais e bancos locais não devem ser versionados.
-- Nunca compartilhe Client Secret, Access Token ou Refresh Token.
-- A primeira integração deve usar somente permissão de leitura.
-- O sistema não publica anúncios, não compra produtos e não altera a conta do usuário.
-- A quantidade disponível em um anúncio não representa vendas realizadas nem comprova demanda.
-- O banco SQLite local não é armazenamento persistente adequado para produção no serviço gratuito atual.
+```powershell
+python -m pytest -q
+```
 
 ## Estado do projeto
 
-Projeto em desenvolvimento. A API, os cadastros principais, a simulação de precificação, a página pública e a estrutura inicial de OAuth estão implementados. A integração oficial depende da liberação do DevCenter, da criação da aplicação, da troca OAuth de códigos por tokens e do armazenamento persistente e seguro.
+Página pública e API publicadas anteriormente. A estrutura OAuth foi implementada e testada localmente. A integração oficial ainda depende da aprovação no DevCenter, da configuração das credenciais no serviço, de um banco persistente e de testes reais de autorização e renovação.
